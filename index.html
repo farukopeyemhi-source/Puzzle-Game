@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Color Match Puzzle</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            touch-action: none;
+            overflow: hidden;
+        }
+        
+        .game-font {
+            font-family: 'Fredoka One', cursive;
+        }
+        
+        .tile {
+            transition: transform 0.2s, opacity 0.2s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3), inset 0 2px 4px rgba(255,255,255,0.3);
+        }
+        
+        .tile:active {
+            transform: scale(0.95);
+        }
+        
+        .tile.selected {
+            transform: scale(1.1);
+            box-shadow: 0 0 20px rgba(255,255,255,0.8), 0 4px 6px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+        
+        .tile.matched {
+            animation: pop 0.3s ease-out;
+        }
+        
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); }
+            100% { transform: scale(0); opacity: 0; }
+        }
+        
+        .tile.fall {
+            animation: fall 0.4s ease-in;
+        }
+        
+        @keyframes fall {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .btn-bounce {
+            animation: bounce 2s infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .star {
+            position: absolute;
+            pointer-events: none;
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(180deg); }
+        }
+        
+        /* Ad placeholder styling */
+        .ad-banner {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: 2px dashed rgba(255,255,255,0.5);
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900 min-h-screen flex items-center justify-center">
+    
+    <!-- Background Stars -->
+    <div id="stars-container" class="fixed inset-0 pointer-events-none overflow-hidden"></div>
+
+    <!-- START MENU -->
+    <div id="start-menu" class="absolute inset-0 flex flex-col items-center justify-center z-50 bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900">
+        <div class="text-center space-y-8 p-6">
+            <h1 class="game-font text-6xl text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 via-pink-500 to-cyan-500 drop-shadow-lg">
+                COLOR<br>MATCH
+            </h1>
+            
+            <div class="space-y-4">
+                <button onclick="startGame()" class="btn-bounce bg-gradient-to-r from-green-400 to-emerald-600 text-white text-2xl font-bold py-4 px-12 rounded-full shadow-lg hover:shadow-2xl transform hover:scale-105 transition-all border-4 border-white/20">
+                    ▶ PLAY
+                </button>
+                
+                <button onclick="showTutorial()" class="block w-full bg-gradient-to-r from-blue-400 to-indigo-600 text-white text-xl font-bold py-3 px-8 rounded-full shadow-lg hover:shadow-2xl transform hover:scale-105 transition-all border-4 border-white/20">
+                    ? HOW TO PLAY
+                </button>
+                
+                <button onclick="toggleSound()" id="sound-btn" class="block w-full bg-gradient-to-r from-gray-400 to-gray-600 text-white text-lg font-bold py-2 px-6 rounded-full shadow-lg hover:shadow-xl transition-all">
+                    🔊 Sound: ON
+                </button>
+            </div>
+            
+            <div class="text-white/60 text-sm mt-8">
+                High Score: <span id="menu-high-score">0</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- TUTORIAL MODAL -->
+    <div id="tutorial-modal" class="hidden absolute inset-0 flex items-center justify-center z-50 bg-black/80 backdrop-blur-sm">
+        <div class="bg-white/10 backdrop-blur-md rounded-3xl p-8 max-w-sm mx-4 border border-white/20">
+            <h2 class="game-font text-3xl text-yellow-400 mb-4 text-center">How to Play</h2>
+            <ul class="text-white space-y-3 text-lg">
+                <li class="flex items-start gap-2">
+                    <span class="text-2xl">👆</span>
+                    <span>Tap a tile to select it</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="text-2xl">↔️</span>
+                    <span>Tap adjacent tile to swap</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="text-2xl">✨</span>
+                    <span>Match 3+ same colors</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="text-2xl">⏰</span>
+                    <span>Beat the timer!</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="text-2xl">🎯</span>
+                    <span>Reach target score to level up</span>
+                </li>
+            </ul>
+            <button onclick="closeTutorial()" class="mt-6 w-full bg-gradient-to-r from-pink-500 to-rose-600 text-white font-bold py-3 rounded-full">
+                Got it!
+            </button>
+        </div>
+    </div>
+
+    <!-- GAME UI -->
+    <div id="game-ui" class="hidden w-full max-w-md px-4 flex flex-col items-center gap-4">
+        <!-- Top Bar -->
+        <div class="w-full flex justify-between items-center bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/20">
+            <div class="text-center">
+                <div class="text-white/60 text-xs font-bold uppercase tracking-wider">Score</div>
+                <div id="score" class="game-font text-3xl text-yellow-400 drop-shadow-lg">0</div>
+            </div>
+            <div class="text-center">
+                <div class="text-white/60 text-xs font-bold uppercase tracking-wider">Level</div>
+                <div id="level" class="game-font text-3xl text-cyan-400 drop-shadow-lg">1</div>
+            </div>
+            <div class="text-center">
+                <div class="text-white/60 text-xs font-bold uppercase tracking-wider">Time</div>
+                <div id="timer" class="game-font text-3xl text-pink-400 drop-shadow-lg">60</div>
+            </div>
+        </div>
+
+        <!-- Target Progress -->
+        <div class="w-full bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/20">
+            <div class="flex justify-between text-white text-sm mb-1">
+                <span>Target: <span id="target-score">1000</span></span>
+                <span id="progress-text">0%</span>
+            </div>
+            <div class="w-full bg-black/30 rounded-full h-3 overflow-hidden">
+                <div id="progress-bar" class="bg-gradient-to-r from-green-400 to-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- Game Board -->
+        <div class="relative">
+            <div id="game-board" class="grid grid-cols-8 gap-1 bg-white/5 p-3 rounded-2xl backdrop-blur-sm border border-white/10 shadow-2xl">
+                <!-- Tiles generated by JS -->
+            </div>
+            
+            <!-- Pause Overlay -->
+            <div id="pause-overlay" class="hidden absolute inset-0 bg-black/60 backdrop-blur-sm rounded-2xl flex items-center justify-center z-20">
+                <div class="text-center space-y-4">
+                    <h3 class="game-font text-4xl text-white">PAUSED</h3>
+                    <button onclick="resumeGame()" class="bg-green-500 text-white font-bold py-3 px-8 rounded-full text-xl hover:bg-green-600 transition">
+                        Resume
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex gap-3 w-full">
+            <button onclick="pauseGame()" class="flex-1 bg-white/10 backdrop-blur-md text-white font-bold py-3 rounded-xl border border-white/20 hover:bg-white/20 transition">
+                ⏸️ Pause
+            </button>
+            <button onclick="restartLevel()" class="flex-1 bg-white/10 backdrop-blur-md text-white font-bold py-3 rounded-xl border border-white/20 hover:bg-white/20 transition">
+                🔄 Restart
+            </button>
+            <button onclick="backToMenu()" class="flex-1 bg-white/10 backdrop-blur-md text-white font-bold py-3 rounded-xl border border-white/20 hover:bg-white/20 transition">
+                🏠 Menu
+            </button>
+        </div>
+
+        <!-- Ad Banner Placeholder (Bottom) -->
+        <div class="ad-banner w-full h-16 rounded-xl flex items-center justify-center text-white/80 text-sm font-bold mt-2">
+            📢 Ad Banner Space (AdMob/Unity Ads)
+        </div>
+    </div>
+
+    <!-- GAME OVER MODAL -->
+    <div id="game-over-modal" class="hidden absolute inset-0 flex items-center justify-center z-50 bg-black/90 backdrop-blur-md">
+        <div class="bg-gradient-to-br from-purple-800 to-blue-900 rounded-3xl p-8 max-w-sm mx-4 border-4 border-yellow-400/50 text-center space-y-6 shadow-2xl">
+            <h2 id="game-over-title" class="game-font text-5xl text-yellow-400 drop-shadow-lg">LEVEL UP!</h2>
+            
+            <div class="space-y-2">
+                <div class="text-white/80 text-lg">Final Score</div>
+                <div id="final-score" class="game-font text-6xl text-white drop-shadow-lg">0</div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 text-white">
+                <div class="bg-white/10 rounded-xl p-3">
+                    <div class="text-xs uppercase tracking-wider opacity-60">Level</div>
+                    <div id="final-level" class="text-2xl font-bold text-cyan-400">1</div>
+                </div>
+                <div class="bg-white/10 rounded-xl p-3">
+                    <div class="text-xs uppercase tracking-wider opacity-60">Best</div>
+                    <div id="final-high" class="text-2xl font-bold text-pink-400">0</div>
+                </div>
+            </div>
+
+            <!-- Reward Ad Option -->
+            <div class="bg-yellow-400/20 border-2 border-yellow-400 rounded-xl p-4">
+                <div class="text-yellow-300 text-sm font-bold mb-2">💎 Continue?</div>
+                <button onclick="watchAdForContinue()" class="w-full bg-yellow-500 hover:bg-yellow-400 text-black font-bold py-2 rounded-lg transition">
+                    Watch Ad (+30s)
+                </button>
+            </div>
+
+            <div class="flex gap-3">
+                <button onclick="restartLevel()" class="flex-1 bg-gradient-to-r from-green-500 to-emerald-600 text-white font-bold py-3 rounded-xl">
+                    Retry
+                </button>
+                <button onclick="backToMenu()" class="flex-1 bg-gradient-to-r from-gray-500 to-gray-600 text-white font-bold py-3 rounded-xl">
+                    Menu
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game Configuration
+        const GRID_SIZE = 8;
+        const COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange'];
+        const COLOR_CODES = {
+            'red': '#ef4444',
+            'blue': '#3b82f6',
+            'green': '#22c55e',
+            'yellow': '#eab308',
+            'purple': '#a855f7',
+            'orange': '#f97316'
+        };
+
+        // Game State
+        let grid = [];
+        let score = 0;
+        let level = 1;
+        let timeLeft = 60;
+        let targetScore = 1000;
+        let selectedTile = null;
+        let isProcessing = false;
+        let isPaused = false;
+        let timerInterval = null;
+        let soundEnabled = true;
+        let highScore = localStorage.getItem('colorMatchHighScore') || 0;
+
+        // Audio Context
+        let synth, matchSynth, bgMusic;
+        let audioInitialized = false;
+
+        // Initialize Audio
+        async function initAudio() {
+            if (audioInitialized) return;
+            
+            await Tone.start();
+            
+            // Sound Effects
+            synth = new Tone.PolySynth(Tone.Synth).toDestination();
+            synth.volume.value = -10;
+            
+            matchSynth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "triangle" },
+                envelope: { attack: 0.02, decay: 0.1, sustain: 0.1, release: 0.5 }
+            }).toDestination();
+            matchSynth.volume.value = -8;
+            
+            audioInitialized = true;
+        }
+
+        function playSound(type) {
+            if (!soundEnabled || !audioInitialized) return;
+            
+            try {
+                switch(type) {
+                    case 'select':
+                        synth.triggerAttackRelease("C5", "32n");
+                        break;
+                    case 'swap':
+                        synth.triggerAttackRelease("E5", "32n");
+                        break;
+                    case 'match':
+                        const notes = ["C5", "E5", "G5", "C6"];
+                        matchSynth.triggerAttackRelease(notes, "16n");
+                        break;
+                    case 'levelup':
+                        const chord = ["C4", "E4", "G4", "C5", "E5", "G5"];
+                        matchSynth.triggerAttackRelease(chord, "4n");
+                        break;
+                    case 'gameover':
+                        synth.triggerAttackRelease(["C4", "B3", "Bb3", "A3"], "8n");
+                        break;
+                }
+            } catch(e) { console.log('Audio error:', e); }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-btn').textContent = soundEnabled ? '🔊 Sound: ON' : '🔇 Sound: OFF';
+            if (soundEnabled) initAudio();
+        }
+
+        // Background Stars
+        function createStars() {
+            const container = document.getElementById('stars-container');
+            for (let i = 0; i < 50; i++) {
+                const star = document.createElement('div');
+                star.className = 'star text-white/20 text-xs';
+                star.textContent = '★';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.animationDelay = Math.random() * 3 + 's';
+                star.style.fontSize = (Math.random() * 20 + 10) + 'px';
+                container.appendChild(star);
+            }
+        }
+
+        // Game Logic
+        function initGrid() {
+            grid = [];
+            for (let row = 0; row < GRID_SIZE; row++) {
+                grid[row] = [];
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    grid[row][col] = getRandomColor();
+                }
+            }
+            // Ensure no initial matches
+            while (findMatches().length > 0) {
+                removeMatches();
+                fillEmpty();
+            }
+        }
+
+        function getRandomColor() {
+            return COLORS[Math.floor(Math.random() * COLORS.length)];
+        }
+
+        function renderGrid() {
+            const board = document.getElementById('game-board');
+            board.innerHTML = '';
+            
+            for (let row = 0; row < GRID_SIZE; row++) {
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    const tile = document.createElement('div');
+                    tile.className = 'tile w-8 h-8 sm:w-10 sm:h-10 rounded-lg cursor-pointer relative';
+                    tile.style.backgroundColor = COLOR_CODES[grid[row][col]];
+                    tile.dataset.row = row;
+                    tile.dataset.col = col;
+                    
+                    // Add shine effect
+                    const shine = document.createElement('div');
+                    shine.className = 'absolute top-1 left-1 w-3 h-3 bg-white/40 rounded-full';
+                    tile.appendChild(shine);
+                    
+                    tile.onclick = () => handleTileClick(row, col);
+                    board.appendChild(tile);
+                }
+            }
+        }
+
+        function handleTileClick(row, col) {
+            if (isProcessing || isPaused) return;
+            
+            if (!selectedTile) {
+                selectedTile = { row, col };
+                playSound('select');
+                updateSelection();
+            } else {
+                const rowDiff = Math.abs(selectedTile.row - row);
+                const colDiff = Math.abs(selectedTile.col - col);
+                
+                if (rowDiff + colDiff === 1) {
+                    // Adjacent - try swap
+                    swapTiles(selectedTile.row, selectedTile.col, row, col);
+                } else if (rowDiff === 0 && colDiff === 0) {
+                    // Same tile - deselect
+                    selectedTile = null;
+                    updateSelection();
+                } else {
+                    // Different non-adjacent - select new
+                    selectedTile = { row, col };
+                    playSound('select');
+                    updateSelection();
+                }
+            }
+        }
+
+        function updateSelection() {
+            document.querySelectorAll('.tile').forEach(tile => {
+                tile.classList.remove('selected');
+                if (selectedTile && 
+                    parseInt(tile.dataset.row) === selectedTile.row && 
+                    parseInt(tile.dataset.col) === selectedTile.col) {
+                    tile.classList.add('selected');
+                }
+            });
+        }
+
+        function swapTiles(row1, col1, row2, col2) {
+            isProcessing = true;
+            playSound('swap');
+            
+            // Swap in grid
+            const temp = grid[row1][col1];
+            grid[row1][col1] = grid[row2][col2];
+            grid[row2][col2] = temp;
+            
+            renderGrid();
+            
+            // Check for matches
+            const matches = findMatches();
+            if (matches.length > 0) {
+                selectedTile = null;
+                setTimeout(() => processMatches(), 300);
+            } else {
+                // Invalid move - swap back
+                setTimeout(() => {
+                    grid[row2][col2] = grid[row1][col1];
+                    grid[row1][col1] = temp;
+                    renderGrid();
+                    isProcessing = false;
+                }, 300);
+            }
+        }
+
+        function findMatches() {
+            const matches = [];
+            
+            // Horizontal
+            for (let row = 0; row < GRID_SIZE; row++) {
+                for (let col = 0; col < GRID_SIZE - 2; col++) {
+                    const color = grid[row][col];
+                    if (color && grid[row][col+1] === color && grid[row][col+2] === color) {
+                        let matchLength = 3;
+                        while (col + matchLength < GRID_SIZE && grid[row][col+matchLength] === color) {
+                            matchLength++;
+                        }
+                        for (let i = 0; i < matchLength; i++) {
+                            matches.push({ row, col: col + i });
+                        }
+                    }
+                }
+            }
+            
+            // Vertical
+            for (let col = 0; col < GRID_SIZE; col++) {
+                for (let row = 0; row < GRID_SIZE - 2; row++) {
+                    const color = grid[row][col];
+                    if (color && grid[row+1][col] === color && grid[row+2][col] === color) {
+                        let matchLength = 3;
+                        while (row + matchLength < GRID_SIZE && grid[row+matchLength][col] === color) {
+                            matchLength++;
+                        }
+                        for (let i = 0; i < matchLength; i++) {
+                            matches.push({ row: row + i, col });
+                        }
+                    }
+                }
+            }
+            
+            // Remove duplicates
+            const unique = [];
+            const seen = new Set();
+            matches.forEach(m => {
+                const key = m.row + ',' + m.col;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    unique.push(m);
+                }
+            });
+            
+            return unique;
+        }
+
+        function processMatches() {
+            const matches = findMatches();
+            if (matches.length === 0) {
+                isProcessing = false;
+                checkLevelProgress();
+                return;
+            }
+            
+            playSound('match');
+            
+            // Calculate score
+            const points = matches.length * 10 * level;
+            score += points;
+            updateUI();
+            
+            // Animate matches
+            matches.forEach(m => {
+                const tile = document.querySelector(`[data-row="${m.row}"][data-col="${m.col}"]`);
+                if (tile) tile.classList.add('matched');
+            });
+            
+            setTimeout(() => {
+                removeMatches();
+                fillEmpty();
+                renderGrid();
+                setTimeout(() => processMatches(), 200);
+            }, 300);
+        }
+
+        function removeMatches() {
+            const matches = findMatches();
+            matches.forEach(m => {
+                grid[m.row][m.col] = null;
+            });
+        }
+
+        function fillEmpty() {
+            // Drop existing tiles down
+            for (let col = 0; col < GRID_SIZE; col++) {
+                let emptyRow = GRID_SIZE - 1;
+                for (let row = GRID_SIZE - 1; row >= 0; row--) {
+                    if (grid[row][col] !== null) {
+                        if (row !== emptyRow) {
+                            grid[emptyRow][col] = grid[row][col];
+                            grid[row][col] = null;
+                        }
+                        emptyRow--;
+                    }
+                }
+                
+                // Fill new tiles
+                for (let row = emptyRow; row >= 0; row--) {
+                    grid[row][col] = getRandomColor();
+                }
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('level').textContent = level;
+            document.getElementById('timer').textContent = timeLeft;
+            
+            const progress = Math.min(100, (score / targetScore) * 100);
+            document.getElementById('progress-bar').style.width = progress + '%';
+            document.getElementById('progress-text').textContent = Math.floor(progress) + '%';
+            
+            if (timeLeft <= 10) {
+                document.getElementById('timer').classList.add('text-red-500');
+                document.getElementById('timer').classList.remove('text-pink-400');
+            } else {
+                document.getElementById('timer').classList.remove('text-red-500');
+                document.getElementById('timer').classList.add('text-pink-400');
+            }
+        }
+
+        function checkLevelProgress() {
+            if (score >= targetScore) {
+                levelUp();
+            }
+        }
+
+        function levelUp() {
+            playSound('levelup');
+            level++;
+            targetScore = Math.floor(targetScore * 1.5);
+            timeLeft += 30;
+            
+            // Visual feedback
+            const levelEl = document.getElementById('level');
+            levelEl.style.transform = 'scale(1.5)';
+            levelEl.style.color = '#fbbf24';
+            setTimeout(() => {
+                levelEl.style.transform = 'scale(1)';
+                levelEl.style.color = '';
+            }, 500);
+            
+            updateUI();
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!isPaused) {
+                    timeLeft--;
+                    updateUI();
+                    if (timeLeft <= 0) {
+                        gameOver();
+                    }
+                }
+            }, 1000);
+        }
+
+        function gameOver() {
+            clearInterval(timerInterval);
+            playSound('gameover');
+            
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('colorMatchHighScore', highScore);
+            }
+            
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-level').textContent = level;
+            document.getElementById('final-high').textContent = highScore;
+            document.getElementById('game-over-title').textContent = timeLeft <= 0 ? "TIME'S UP!" : "GAME OVER";
+            
+            document.getElementById('game-ui').classList.add('hidden');
+            document.getElementById('game-over-modal').classList.remove('hidden');
+            
+            // Show interstitial ad opportunity
+            showInterstitialAd();
+        }
+
+        // Ad Functions (Monetization)
+        function showInterstitialAd() {
+            // TODO: Implement with your ad SDK
+            // Example: AdMob, Unity Ads, IronSource
+            console.log('Showing interstitial ad...');
+            
+            /* 
+            // AdMob Example:
+            if (window.admob) {
+                admob.interstitial.load({
+                    adUnitId: 'ca-app-pub-xxx/yyy'
+                }).then(() => admob.interstitial.show());
+            }
+            */
+        }
+
+        function showRewardedAd() {
+            // TODO: Implement rewarded video ad
+            console.log('Showing rewarded ad...');
+            
+            /*
+            // Unity Ads Example:
+            if (window.unityAds) {
+                unityAds.show('rewardedVideo', {
+                    onComplete: () => {
+                        timeLeft += 30;
+                        resumeGame();
+                    }
+                });
+            }
+            */
+        }
+
+        function watchAdForContinue() {
+            // Simulate ad watching
+            const btn = event.target;
+            btn.textContent = 'Loading Ad...';
+            btn.disabled = true;
+            
+            setTimeout(() => {
+                timeLeft += 30;
+                document.getElementById('game-over-modal').classList.add('hidden');
+                document.getElementById('game-ui').classList.remove('hidden');
+                startTimer();
+                btn.textContent = 'Watch Ad (+30s)';
+                btn.disabled = false;
+            }, 2000);
+        }
+
+        // Menu Functions
+        async function startGame() {
+            await initAudio();
+            document.getElementById('start-menu').classList.add('hidden');
+            document.getElementById('game-ui').classList.remove('hidden');
+            resetGame();
+        }
+
+        function resetGame() {
+            score = 0;
+            level = 1;
+            timeLeft = 60;
+            targetScore = 1000;
+            selectedTile = null;
+            isProcessing = false;
+            isPaused = false;
+            
+            initGrid();
+            renderGrid();
+            updateUI();
+            startTimer();
+            
+            // Show banner ad
+            showBannerAd();
+        }
+
+        function showBannerAd() {
+            // TODO: Implement banner ad
+            console.log('Banner ad displayed');
+        }
+
+        function pauseGame() {
+            isPaused = true;
+            document.getElementById('pause-overlay').classList.remove('hidden');
+        }
+
+        function resumeGame() {
+            isPaused = false;
+            document.getElementById('pause-overlay').classList.add('hidden');
+        }
+
+        function restartLevel() {
+            document.getElementById('game-over-modal').classList.add('hidden');
+            resetGame();
+        }
+
+        function backToMenu() {
+            clearInterval(timerInterval);
+            document.getElementById('game-ui').classList.add('hidden');
+            document.getElementById('game-over-modal').classList.add('hidden');
+            document.getElementById('start-menu').classList.remove('hidden');
+            document.getElementById('menu-high-score').textContent = highScore;
+        }
+
+        function showTutorial() {
+            document.getElementById('tutorial-modal').classList.remove('hidden');
+        }
+
+        function closeTutorial() {
+            document.getElementById('tutorial-modal').classList.add('hidden');
+        }
+
+        // Initialize
+        createStars();
+        document.getElementById('menu-high-score').textContent = highScore;
+
+        // Prevent zoom on double tap
+        document.addEventListener('dblclick', function(event) {
+            event.preventDefault();
+        }, { passive: false });
+    </script>
+</body>
+</html>
